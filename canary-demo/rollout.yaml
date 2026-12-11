@@ -1,0 +1,49 @@
+# A Rollout is a Deployment with a rollout strategy.
+# To start a canary: change the image tag below (e.g. blue -> yellow), commit and push.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: canary-demo
+  labels:
+    app: canary-demo
+spec:
+  replicas: 5
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: canary-demo
+  template:
+    metadata:
+      labels:
+        app: canary-demo
+    spec:
+      containers:
+        - name: canary-demo
+          image: argoproj/rollouts-demo:blue
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+  strategy:
+    canary:
+      # Without a traffic router, the split is by pod count: 20% of 5 replicas = 1 canary pod.
+      steps:
+        - setWeight: 20
+        - pause: {}               # waits until you Promote / Resume
+        - setWeight: 40
+        - pause: { duration: 30s }
+        - setWeight: 60
+        - pause: { duration: 30s }
+        - setWeight: 80
+        - pause: { duration: 30s }
+        # after the last step it goes to 100% automatically
